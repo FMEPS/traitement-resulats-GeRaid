@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traitement Résultats GeRaid</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Roboto+Condensed:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #667eea;
+            --primary-dark: #764ba2;
+            --accent: #FF6B35;
+            --success: #4CAF50;
+            --warning: #FFF9CC;
+            --danger: #FFCCCC;
+            --light: #F8F9FF;
+            --light-alt: #F0F8FF;
+            --shadow: rgba(102, 126, 234, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto Condensed', sans-serif;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(255, 107, 53, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(118, 75, 162, 0.15) 0%, transparent 50%);
+            animation: pulse 15s ease-in-out infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.1) rotate(5deg); }
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px var(--shadow), 0 0 0 1px rgba(255,255,255,0.1);
+            padding: 50px;
+            position: relative;
+            z-index: 1;
+            animation: slideIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-family: 'Oswald', sans-serif;
+            font-size: 3.5em;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            animation: fadeInDown 0.8s ease-out 0.2s backwards;
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .subtitle {
+            font-size: 1.1em;
+            color: #666;
+            margin-bottom: 40px;
+            animation: fadeInDown 0.8s ease-out 0.3s backwards;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+            animation: fadeInUp 0.8s ease-out 0.4s backwards;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        button {
+            font-family: 'Oswald', sans-serif;
+            padding: 16px 32px;
+            font-size: 1.1em;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        button span {
+            position: relative;
+            z-index: 1;
+        }
+
+        .btn-import {
+            background: linear-gradient(135deg, var(--accent) 0%, #FF8C42 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(255, 107, 53, 0.3);
+        }
+
+        .btn-import:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 107, 53, 0.4);
+        }
+
+        .btn-import:active {
+            transform: translateY(-1px);
+        }
+
+        .btn-download {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            box-shadow: 0 4px 15px var(--shadow);
+        }
+
+        .btn-download:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-download:disabled {
+            background: linear-gradient(135deg, #ccc 0%, #999 100%);
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+            animation: fadeIn 0.8s ease-out 0.5s backwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, var(--light) 0%, white 100%);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid var(--primary);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px var(--shadow);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-family: 'Oswald', sans-serif;
+            font-size: 2.5em;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .preview {
+            margin-top: 40px;
+            animation: fadeIn 1s ease-out 0.6s backwards;
+        }
+
+        .preview h2 {
+            font-family: 'Oswald', sans-serif;
+            font-size: 2em;
+            color: var(--primary);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px var(--shadow);
+            margin-bottom: 30px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95em;
+        }
+
+        thead {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th {
+            padding: 16px 12px;
+            text-align: left;
+            font-family: 'Oswald', sans-serif;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 0.9em;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 14px 12px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        tbody tr {
+            transition: all 0.2s ease;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: var(--light);
+        }
+
+        tbody tr:nth-child(odd) {
+            background-color: var(--light-alt);
+        }
+
+        tbody tr.pm-row {
+            background-color: var(--warning) !important;
+        }
+
+        tbody tr.aberrant-row {
+            background-color: var(--danger) !important;
+            font-weight: 500;
+        }
+
+        tbody tr:hover {
+            background-color: #F5F5F5 !important;
+            transform: scale(1.01);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2em;
+            color: var(--primary);
+        }
+
+        .spinner {
+            border: 4px solid var(--light);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .category-section {
+            margin-bottom: 50px;
+        }
+
+        .category-title {
+            font-family: 'Oswald', sans-serif;
+            font-size: 1.8em;
+            color: var(--primary-dark);
+            margin: 30px 0 15px 0;
+            padding: 15px 20px;
+            background: linear-gradient(90deg, var(--light) 0%, white 100%);
+            border-left: 5px solid var(--accent);
+            border-radius: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 30px 20px;
+            }
+
+            h1 {
+                font-size: 2.5em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+
+            table {
+                font-size: 0.85em;
+            }
+
+            th, td {
+                padding: 10px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏃 Traitement Résultats GeRaid</h1>
+        <p class="subtitle">Import et analyse automatique des résultats de course</p>
+
+        <div class="controls">
+            <button class="btn-import" onclick="document.getElementById('csvFile').click()">
+                <span>📁 Importer CSV GeRaid</span>
+            </button>
+            <input type="file" id="csvFile" accept=".csv" onchange="handleFileUpload(event)">
+            
+            <button class="btn-download" id="downloadBtn" disabled onclick="downloadExcel()">
+                <span>💾 Télécharger Résultats Traités</span>
+            </button>
+        </div>
+
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-label">Équipes Total</div>
+                <div class="stat-value" id="totalTeams">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Catégories</div>
+                <div class="stat-value" id="totalCategories">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Épreuves</div>
+                <div class="stat-value" id="totalEpreuves">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Résultats Aberrants</div>
+                <div class="stat-value" id="aberrantCount">0</div>
+            </div>
+        </div>
+
+        <div class="preview" id="preview"></div>
+    </div>
+
+    <script>
+        let processedData = null;
+        let allCategories = [];
+        let epreuvesInfo = [];
+
+        function parseTime(timeStr) {
+            if (!timeStr || timeStr === '' || timeStr === '23:59:59') return null;
+            
+            const parts = timeStr.toString().split(':');
+            
+            if (parts.length === 3) {
+                const hours = parseInt(parts[0]);
+                const minutes = parseInt(parts[1]);
+                const seconds = parseInt(parts[2]);
+                return hours * 3600 + minutes * 60 + seconds;
+            } else if (parts.length === 2) {
+                const minutes = parseInt(parts[0]);
+                const seconds = parseInt(parts[1]);
+                return minutes * 60 + seconds;
+            } else if (parts.length === 1) {
+                return parseInt(parts[0]);
+            }
+            
+            return null;
+        }
+
+        function formatTime(seconds) {
+            if (seconds === null || seconds === undefined || isNaN(seconds)) return '';
+            
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            
+            if (hours > 0) {
+                return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            } else {
+                return `${minutes}:${secs.toString().padStart(2, '0')}`;
+            }
+        }
+
+        function formatEcart(ecartSeconds) {
+            if (ecartSeconds === null || ecartSeconds === 0) return '-';
+            return '+' + formatTime(ecartSeconds);
+        }
+
+        function isAberrant(row) {
+            const colH = row[7];
+            const colI = row[8];
+            return colH === '23:59:59' || colI === '23:59:59' || !colH || !colI || colH === '' || colI === '';
+        }
+
+        function detectPM(row) {
+            for (let i = 46; i <= 63; i++) {
+                const value = row[i];
+                if (value && value.toString().trim() !== '') {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function detectEpreuves(headers, rows) {
+            const epreuvesColumns = [19, 30, 41, 52, 63, 74, 85, 96, 107];
+            const epreuves = [];
+            
+            for (let colIndex of epreuvesColumns) {
+                const epreuveName = headers[colIndex];
+                if (epreuveName && epreuveName.trim() !== '') {
+                    const timeColIndex = colIndex + 1;
+                    let hasData = false;
+                    
+                    for (let row of rows) {
+                        if (row[timeColIndex] && row[timeColIndex].toString().trim() !== '') {
+                            hasData = true;
+                            break;
+                        }
+                    }
+                    
+                    if (hasData) {
+                        epreuves.push({
+                            name: epreuveName,
+                            timeColIndex: timeColIndex
+                        });
+                    }
+                }
+            }
+            
+            return epreuves;
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading';
+            loadingDiv.innerHTML = '<div class="spinner"></div><p>Traitement en cours...</p>';
+            document.getElementById('preview').innerHTML = '';
+            document.getElementById('preview').appendChild(loadingDiv);
+
+            Papa.parse(file, {
+                complete: function(results) {
+                    processData(results.data);
+                },
+                skipEmptyLines: true
+            });
+        }
+
+        function processData(data) {
+            const headers = data[0];
+            const rows = data.slice(1);
+
+            epreuvesInfo = detectEpreuves(headers, rows);
+
+            const teams = rows.map((row, index) => {
+                const team = {
+                    dossard: row[1],
+                    equipe: row[3],
+                    categorie: row[4],
+                    tempsFinal: row[5],
+                    tempsCourse: row[9],
+                    penalites: row[11],
+                    tempsGel: row[13],
+                    aberrant: isAberrant(row),
+                    hasPM: detectPM(row),
+                    tempsFinalSeconds: parseTime(row[5]),
+                    epreuves: {}
+                };
+
+                for (let epreuve of epreuvesInfo) {
+                    const timeValue = row[epreuve.timeColIndex];
+                    team.epreuves[epreuve.name] = {
+                        time: timeValue || '',
+                        timeSeconds: parseTime(timeValue)
+                    };
+                }
+
+                return team;
+            });
+
+            const validTeams = teams.filter(t => !t.aberrant);
+            const aberrantTeams = teams.filter(t => t.aberrant);
+
+            validTeams.sort((a, b) => (a.tempsFinalSeconds || Infinity) - (b.tempsFinalSeconds || Infinity));
+
+            const firstTime = validTeams.length > 0 ? validTeams[0].tempsFinalSeconds : 0;
+
+            validTeams.forEach((team, index) => {
+                team.classementGeneral = index + 1;
+                team.ecartGeneral = team.tempsFinalSeconds ? team.tempsFinalSeconds - firstTime : null;
+            });
+
+            aberrantTeams.forEach(team => {
+                team.classementGeneral = 'Aberrant';
+                team.ecartGeneral = null;
+            });
+
+            const categories = {};
+            for (let team of validTeams) {
+                if (!categories[team.categorie]) {
+                    categories[team.categorie] = [];
+                }
+                categories[team.categorie].push(team);
+            }
+
+            for (let cat in categories) {
+                const catTeams = categories[cat];
+                const firstCatTime = catTeams[0].tempsFinalSeconds;
+
+                catTeams.forEach((team, index) => {
+                    team.classementCategorie = index + 1;
+                    team.ecartCategorie = team.tempsFinalSeconds - firstCatTime;
+                });
+            }
+
+            for (let aberrantTeam of aberrantTeams) {
+                aberrantTeam.classementCategorie = 'Aberrant';
+                aberrantTeam.ecartCategorie = null;
+            }
+
+            for (let epreuve of epreuvesInfo) {
+                const teamsWithEpreuve = validTeams.filter(t => t.epreuves[epreuve.name].timeSeconds !== null);
+                teamsWithEpreuve.sort((a, b) => a.epreuves[epreuve.name].timeSeconds - b.epreuves[epreuve.name].timeSeconds);
+
+                const firstEpreuveTime = teamsWithEpreuve.length > 0 ? teamsWithEpreuve[0].epreuves[epreuve.name].timeSeconds : 0;
+
+                teamsWithEpreuve.forEach((team, index) => {
+                    team.epreuves[epreuve.name].classement = index + 1;
+                    team.epreuves[epreuve.name].ecart = team.epreuves[epreuve.name].timeSeconds - firstEpreuveTime;
+                });
+
+                for (let team of validTeams) {
+                    if (!team.epreuves[epreuve.name].classement) {
+                        team.epreuves[epreuve.name].classement = '-';
+                        team.epreuves[epreuve.name].ecart = null;
+                    }
+                }
+
+                for (let aberrantTeam of aberrantTeams) {
+                    aberrantTeam.epreuves[epreuve.name].classement = 'Aberrant';
+                    aberrantTeam.epreuves[epreuve.name].ecart = null;
+                }
+
+                for (let cat in categories) {
+                    const catTeamsEpreuve = categories[cat].filter(t => t.epreuves[epreuve.name].timeSeconds !== null);
+                    catTeamsEpreuve.sort((a, b) => a.epreuves[epreuve.name].timeSeconds - b.epreuves[epreuve.name].timeSeconds);
+
+                    const firstCatEpreuveTime = catTeamsEpreuve.length > 0 ? catTeamsEpreuve[0].epreuves[epreuve.name].timeSeconds : 0;
+
+                    catTeamsEpreuve.forEach((team, index) => {
+                        team.epreuves[epreuve.name].classementCategorie = index + 1;
+                        team.epreuves[epreuve.name].ecartCategorie = team.epreuves[epreuve.name].timeSeconds - firstCatEpreuveTime;
+                    });
+
+                    for (let team of categories[cat]) {
+                        if (!team.epreuves[epreuve.name].classementCategorie) {
+                            team.epreuves[epreuve.name].classementCategorie = '-';
+                            team.epreuves[epreuve.name].ecartCategorie = null;
+                        }
+                    }
+                }
+            }
+
+            const allTeams = [...validTeams, ...aberrantTeams];
+            processedData = allTeams;
+            allCategories = Object.keys(categories);
+
+            document.getElementById('stats').style.display = 'grid';
+            document.getElementById('totalTeams').textContent = allTeams.length;
+            document.getElementById('totalCategories').textContent = allCategories.length;
+            document.getElementById('totalEpreuves').textContent = epreuvesInfo.length;
+            document.getElementById('aberrantCount').textContent = aberrantTeams.length;
+
+            displayPreview(allTeams);
+
+            document.getElementById('downloadBtn').disabled = false;
+        }
+
+        function displayPreview(teams) {
+            const previewDiv = document.getElementById('preview');
+            previewDiv.innerHTML = '<h2>📊 Aperçu des Résultats</h2>';
+
+            let html = '<div class="table-container"><table><thead><tr>';
+            html += '<th>Dossard</th>';
+            html += '<th>Équipe</th>';
+            html += '<th>Catégorie</th>';
+            html += '<th>Temps Final</th>';
+            html += '<th>Class. Général</th>';
+            html += '<th>Écart Général</th>';
+            html += '<th>Class. Catégorie</th>';
+            html += '<th>Écart Catégorie</th>';
+
+            for (let epreuve of epreuvesInfo) {
+                html += `<th>${epreuve.name}</th>`;
+                html += `<th>Class.</th>`;
+                html += `<th>Écart</th>`;
+                html += `<th>Class. Cat.</th>`;
+                html += `<th>Écart Cat.</th>`;
+            }
+
+            html += '</tr></thead><tbody>';
+
+            for (let team of teams) {
+                const rowClass = team.aberrant ? 'aberrant-row' : (team.hasPM ? 'pm-row' : '');
+                html += `<tr class="${rowClass}">`;
+                html += `<td>${team.dossard || '-'}</td>`;
+                html += `<td>${team.equipe || '-'}</td>`;
+                html += `<td>${team.categorie || '-'}</td>`;
+                html += `<td>${team.tempsFinal || '-'}</td>`;
+                html += `<td>${team.classementGeneral}</td>`;
+                html += `<td>${team.ecartGeneral !== null ? formatEcart(team.ecartGeneral) : '-'}</td>`;
+                html += `<td>${team.classementCategorie}</td>`;
+                html += `<td>${team.ecartCategorie !== null ? formatEcart(team.ecartCategorie) : '-'}</td>`;
+
+                for (let epreuve of epreuvesInfo) {
+                    const epreuveData = team.epreuves[epreuve.name];
+                    html += `<td>${epreuveData.time || '-'}</td>`;
+                    html += `<td>${epreuveData.classement || '-'}</td>`;
+                    html += `<td>${epreuveData.ecart !== null ? formatEcart(epreuveData.ecart) : '-'}</td>`;
+                    html += `<td>${epreuveData.classementCategorie || '-'}</td>`;
+                    html += `<td>${epreuveData.ecartCategorie !== null ? formatEcart(epreuveData.ecartCategorie) : '-'}</td>`;
+                }
+
+                html += '</tr>';
+            }
+
+            html += '</tbody></table></div>';
+            previewDiv.innerHTML += html;
+        }
+
+        function downloadExcel() {
+            if (!processedData) return;
+
+            const wb = XLSX.utils.book_new();
+
+            // Créer l'onglet Scratch avec toutes les équipes
+            const scratchData = [
+                ['Dossard', 'Équipe', 'Catégorie', 'Temps Final', 'Class. Général', 'Écart Général', 'Class. Catégorie', 'Écart Catégorie']
+            ];
+
+            for (let epreuve of epreuvesInfo) {
+                scratchData[0].push(epreuve.name, 'Class.', 'Écart', 'Class. Cat.', 'Écart Cat.');
+            }
+
+            for (let team of processedData) {
+                const row = [
+                    team.dossard || '',
+                    team.equipe || '',
+                    team.categorie || '',
+                    team.tempsFinal || '',
+                    team.classementGeneral,
+                    team.ecartGeneral !== null ? formatEcart(team.ecartGeneral) : '',
+                    team.classementCategorie,
+                    team.ecartCategorie !== null ? formatEcart(team.ecartCategorie) : ''
+                ];
+
+                for (let epreuve of epreuvesInfo) {
+                    const epreuveData = team.epreuves[epreuve.name];
+                    row.push(
+                        epreuveData.time || '',
+                        epreuveData.classement || '',
+                        epreuveData.ecart !== null ? formatEcart(epreuveData.ecart) : '',
+                        epreuveData.classementCategorie || '',
+                        epreuveData.ecartCategorie !== null ? formatEcart(epreuveData.ecartCategorie) : ''
+                    );
+                }
+
+                scratchData.push(row);
+            }
+
+            const wsScratch = XLSX.utils.aoa_to_sheet(scratchData);
+            XLSX.utils.book_append_sheet(wb, wsScratch, 'Scratch');
+
+            // Créer les onglets par catégorie
+            for (let categorie of allCategories) {
+                const categoryTeams = processedData.filter(t => t.categorie === categorie);
+
+                const wsData = [
+                    ['Dossard', 'Équipe', 'Catégorie', 'Temps Final', 'Class. Général', 'Écart Général', 'Class. Catégorie', 'Écart Catégorie']
+                ];
+
+                for (let epreuve of epreuvesInfo) {
+                    wsData[0].push(epreuve.name, 'Class.', 'Écart', 'Class. Cat.', 'Écart Cat.');
+                }
+
+                for (let team of categoryTeams) {
+                    const row = [
+                        team.dossard || '',
+                        team.equipe || '',
+                        team.categorie || '',
+                        team.tempsFinal || '',
+                        team.classementGeneral,
+                        team.ecartGeneral !== null ? formatEcart(team.ecartGeneral) : '',
+                        team.classementCategorie,
+                        team.ecartCategorie !== null ? formatEcart(team.ecartCategorie) : ''
+                    ];
+
+                    for (let epreuve of epreuvesInfo) {
+                        const epreuveData = team.epreuves[epreuve.name];
+                        row.push(
+                            epreuveData.time || '',
+                            epreuveData.classement || '',
+                            epreuveData.ecart !== null ? formatEcart(epreuveData.ecart) : '',
+                            epreuveData.classementCategorie || '',
+                            epreuveData.ecartCategorie !== null ? formatEcart(epreuveData.ecartCategorie) : ''
+                        );
+                    }
+
+                    wsData.push(row);
+                }
+
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                const safeCategoryName = categorie.replace(/[\\\/\?\*\[\]]/g, '_').substring(0, 31);
+                XLSX.utils.book_append_sheet(wb, ws, safeCategoryName);
+            }
+
+            XLSX.writeFile(wb, 'resultats_traites.xlsx');
+        }
+    </script>
+</body>
+</html>
